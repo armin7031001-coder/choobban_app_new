@@ -10,7 +10,7 @@ class NotificationService {
     'سفارش‌های جدید (صدای آلارم)',
     description: 'اعلان سفارش‌های جدید چوب‌بان',
     importance: Importance.max,
-    priority: Priority.max,
+   // priority: Priority.max,
     // پارامتر playSound از اینجا حذف شد تا خطا ندهد
   );
 
@@ -47,7 +47,7 @@ class NotificationService {
           _orderChannel.name,
           channelDescription: _orderChannel.description,
           importance: Importance.max,
-          priority: Priority.max,
+         // priority: Priority.max,
           playSound: true,
           audioAttributesUsage: AudioAttributesUsage.alarm,
           fullScreenIntent: true,
