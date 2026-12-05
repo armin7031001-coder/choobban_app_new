@@ -4,24 +4,24 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'dart:async';
-//import 'firebase_options.dart';
+// import 'firebase_options.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  //await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   
-  //await NotificationService.initialize();
-  //FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  // await NotificationService.initialize();
+  // FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   
- // FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-   // NotificationService.showOrderNotification(
-     // title: message.notification?.title ?? 'سفارش جدید',
-    //  body: message.notification?.body ?? '',
-   //  orderId: message.data['orderId'],
-    // );
-   // });
+  // FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+  //   NotificationService.showOrderNotification(
+  //     title: message.notification?.title ?? 'سفارش جدید',
+  //     body: message.notification?.body ?? '',
+  //     orderId: message.data['orderId'],
+  //   );
+  // });
   
   runApp(const ChoobbanApp());
 }
@@ -645,7 +645,6 @@ class _InstallerDashboardState extends State<InstallerDashboard> {
   @override
   void initState() {
     super.initState();
-    _registerFcmToken();
     _pages = [
       InstallerHomeTab(installerName: widget.installerName, installerId: widget.installerId, onTabChange: (index) => setState(() => _selectedIndex = index)),
       InstallerSnapTab(installerId: widget.installerId, installerName: widget.installerName, onSeen: () => setState(() => _hasNewOrder = false)),
@@ -663,19 +662,6 @@ class _InstallerDashboardState extends State<InstallerDashboard> {
       }
       _lastPendingCount = currentPending;
     });
-  }
-
-  Future<void> _registerFcmToken() async {
-    final token = await NotificationService.getFcmToken();
-    if (token != null) {
-      await FirebaseFirestore.instance
-          .collection('installers')
-          .doc(widget.installerId)
-          .update({
-        'fcmToken': token,
-        'fcmUpdatedAt': FieldValue.serverTimestamp(),
-      });
-    }
   }
 
   void _playNotificationSound() async {
@@ -1028,7 +1014,7 @@ class InstallerActiveOrdersTab extends StatelessWidget {
   }
 
   void _showMeasurementsDialog(BuildContext context, List<Map<String, dynamic>> measurements) {
-    showDialog(context: context, builder: (context) { return AlertDialog(title: const Text('📏 ابعاد ثبت شده'), content: SizedBox(width: double.maxFinite, child: ListView.builder(shrinkWrap: true, itemCount: measurements.length, itemBuilder: (context, index) { final m = measurements[index]; return ListTile(title: Text('درب ${index + 1} - ${m['type']}'), subtitle: Text('ارتفاع: ${m['height']} × عرض: ${m['width']} — بازشو: ${m['direction']}')); })), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('بستن'))]); });
+    showDialog(context: context, builder: (context) { return AlertDialog(title: const Text('📏 ابعاد ثبت شده'), content: SizedBox(width: double.maxFinite, child: ListView.builder(shrinkWrap: true, itemCount: measurements.length, itemBuilder: (context, index) { final m = measurements[index]; return ListTile(title: Text('درب ${index + 1} - ${m['type']}'), subtitle: Text('ارتفاع: ${m['height']} × عرض: ${m['width']} — بازشو: ${m['direction']}')); })), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('بستن'))]); }); }
   }
 }
 
@@ -1132,4 +1118,337 @@ class InstallerReportScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12), itemCount: doneOrders.length,
                   itemBuilder: (context, i) {
                     var data = doneOrders[i].data() as Map<String, dynamic>;
-                    return Card(elevation: 1, margin: const EdgeInsets.only(bottom: 8), child: ListTile(lead
+                    return Card(elevation: 1, margin: const EdgeInsets.only(bottom: 8), child: ListTile(leading: const CircleAvatar(backgroundColor: Colors.green, child: Icon(Icons.done, color: Colors.white)), title: Text(data['carpenter'] ?? 'مشتری', style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('${data['city']} - ${data['door']}'), trailing: const Icon(Icons.check, color: Colors.green)));
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ==========================================
+// 4. پنل اندازه‌گیر (Measurer)
+// ==========================================
+class MeasurerDashboard extends StatefulWidget {
+  final String measurerId;
+  final String measurerName;
+  const MeasurerDashboard({super.key, required this.measurerId, required this.measurerName});
+
+  @override
+  State<MeasurerDashboard> createState() => _MeasurerDashboardState();
+}
+
+class _MeasurerDashboardState extends State<MeasurerDashboard> {
+  int _selectedIndex = 0;
+  late List<Widget> _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages = [
+      MeasurerHomeTab(measurerName: widget.measurerName, measurerId: widget.measurerId, onTabChange: (index) => setState(() => _selectedIndex = index)),
+      MeasurerOrdersTab(measurerId: widget.measurerId, onlyActive: true),
+      MeasurerOrdersTab(measurerId: widget.measurerId, onlyActive: false),
+      MeasurerProfileTab(measurerId: widget.measurerId),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('اندازه‌گیر: ${widget.measurerName}'), backgroundColor: Colors.teal, foregroundColor: Colors.white),
+      body: _pages[_selectedIndex],
+      bottomNavigationBar: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed,
+        currentIndex: _selectedIndex, onTap: (index) => setState(() => _selectedIndex = index), selectedItemColor: Colors.teal,
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'داشبورد'),
+          BottomNavigationBarItem(icon: Icon(Icons.straighten), label: 'کارهای جاری'),
+          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'تاریخچه'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'پروفایل'),
+        ],
+      ),
+    );
+  }
+}
+
+class MeasurerHomeTab extends StatelessWidget {
+  final String measurerName;
+  final String measurerId;
+  final Function(int) onTabChange;
+  const MeasurerHomeTab({super.key, required this.measurerName, required this.measurerId, required this.onTabChange});
+
+  Widget _buildAnimatedStatCard(int index, String title, String count, Color color, IconData icon, VoidCallback onTap) {
+    return TweenAnimationBuilder(
+      tween: Tween<double>(begin: 0, end: 1), duration: Duration(milliseconds: 400 + (index * 150)), curve: Curves.easeOut,
+      builder: (context, double value, child) => Transform.translate(offset: Offset(0, 20 * (1 - value)), child: Opacity(opacity: value, child: child)),
+      child: InkWell(
+        onTap: onTap, borderRadius: BorderRadius.circular(12),
+        child: Container(
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))]),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, color: color, size: 30), const SizedBox(height: 8), Text(count, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color)), Text(title, style: const TextStyle(fontSize: 12, color: Colors.grey))]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance.collection('orders').where('measurerId', isEqualTo: measurerId).snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        int pending = 0, measured = 0;
+        for (var doc in snapshot.data!.docs) {
+          var data = doc.data() as Map<String, dynamic>;
+          if (data['status'] == 'measure_assigned' || data['status'] == 'pending') pending++;
+          if (data['status'] == 'measured' || data['status'] == 'assigned' || data['status'] == 'installing' || data['status'] == 'done') measured++;
+        }
+        
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('خوش آمدید 👋', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              Text(measurerName, style: const TextStyle(fontSize: 16, color: Colors.grey)),
+              const SizedBox(height: 24),
+              const Text('📊 خلاصه وضعیت شما', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.teal)),
+              const SizedBox(height: 12),
+              GridView.count(
+                crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.5,
+                children: [
+                  _buildAnimatedStatCard(0, 'منتظر اندازه‌گیری', pending.toString(), Colors.orange, Icons.timer, () => onTabChange(1)),
+                  _buildAnimatedStatCard(1, 'ثبت شده', measured.toString(), Colors.green, Icons.check_circle, () => onTabChange(2)),
+                ],
+              ),
+              const SizedBox(height: 30),
+              ElevatedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (c) => MeasurerReportScreen(measurerId: measurerId))), icon: const Icon(Icons.bar_chart, color: Colors.white), label: const Text('مشاهده گزارش کارکرد', style: TextStyle(color: Colors.white)), style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, minimumSize: const Size(double.infinity, 50))),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class MeasurerOrdersTab extends StatelessWidget {
+  final String measurerId;
+  final bool onlyActive;
+  const MeasurerOrdersTab({super.key, required this.measurerId, required this.onlyActive});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance.collection('orders').where('measurerId', isEqualTo: measurerId).snapshots(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        if (!snap.hasData) return const SizedBox();
+        var orders = snap.data!.docs.where((doc) { var st = (doc.data() as Map<String, dynamic>)['status'] ?? 'measure_assigned'; if (onlyActive) return st == 'measure_assigned' || st == 'pending' || st == 'measured'; else return st == 'assigned' || st == 'installing' || st == 'done' || st == 'cancelled'; }).toList();
+        if (orders.isEmpty) return Center(child: Text(onlyActive ? 'شما کار جاری ندارید.' : 'تاریخچه‌ای وجود ندارد.'));
+        
+        return ListView.builder(
+          padding: const EdgeInsets.all(12), itemCount: orders.length,
+          itemBuilder: (context, i) {
+            final doc = orders[i]; final data = doc.data() as Map<String, dynamic>;
+            String status = data['status'] ?? 'measure_assigned';
+            bool isMeasured = (data['measurements'] != null && (data['measurements'] as List).isNotEmpty) || status == 'measured' || status == 'assigned' || status == 'installing' || status == 'done';
+
+            return Card(
+              elevation: 3, margin: const EdgeInsets.only(bottom: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('کد: ${doc.id.substring(doc.id.length - 6)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
+                    const Divider(),
+                    Text('مشتری: ${data['carpenter']} (${data['city']})'),
+                    Text('آدرس: ${data['address']}'),
+                    if (onlyActive) ...[
+                      const SizedBox(height: 10),
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                        IconButton(icon: const Icon(Icons.call, color: Colors.green), onPressed: () => makePhoneCall(data['phone'])),
+                        IconButton(icon: const Icon(Icons.message, color: Colors.blue), onPressed: () => openSMS(data['phone'])),
+                        IconButton(icon: const Icon(Icons.wechat, color: Colors.green), onPressed: () => openWhatsApp(data['phone'])),
+                        IconButton(icon: const Icon(Icons.chat_bubble, color: Colors.orange), onPressed: () => openEitaa(data['phone'])),
+                      ]),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.map, color: Colors.teal), label: const Text('مسیریابی', style: TextStyle(color: Colors.teal)), onPressed: () => openMap(data['address'], data['city']), style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.teal)))),
+                          const SizedBox(width: 8),
+                          Expanded(child: ElevatedButton.icon(onPressed: isMeasured ? null : () => _showMeasurementForm(context, doc.id, data), icon: const Icon(Icons.straighten, color: Colors.white, size: 18), label: Text(isMeasured ? 'ثبت شده' : 'ثبت ابعاد', style: const TextStyle(color: Colors.white)), style: ElevatedButton.styleFrom(backgroundColor: isMeasured ? Colors.grey : Colors.purple))),
+                        ],
+                      )
+                    ]
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showMeasurementForm(BuildContext context, String orderId, Map<String, dynamic> orderData) {
+    List<Map<String, dynamic>> doorDetails = List<Map<String, dynamic>>.from(orderData['doorDetails'] ?? []);
+    List<TextEditingController> heightControllers = [];
+    List<TextEditingController> widthControllers = [];
+    List<String> directions = [];
+    List<String> types = [];
+
+    if (doorDetails.isEmpty) { int qty = int.tryParse(orderData['qty'].toString()) ?? 1; for (int i = 0; i < qty; i++) { doorDetails.add({'type': 'درب', 'qty': 1}); } }
+
+    for (var detail in doorDetails) { int count = int.tryParse(detail['qty'].toString()) ?? 1; for (int i = 0; i < count; i++) { heightControllers.add(TextEditingController()); widthControllers.add(TextEditingController()); directions.add('راست'); types.add(detail['type'] ?? 'نامشخص'); } }
+
+    showModalBottomSheet(
+      context: context, isScrollControlled: true,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 16, right: 16, top: 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('📏 فرم ثبت ابعاد درب‌ها', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.teal)),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: ListView.builder(
+                        shrinkWrap: true, itemCount: heightControllers.length,
+                        itemBuilder: (context, index) {
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('درب ${index + 1} - نوع: ${types[index]}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  Row(
+                                    children: [
+                                      Expanded(child: TextField(controller: heightControllers[index], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'ارتفاع (cm)'))),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: TextField(controller: widthControllers[index], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'عرض (cm)'))),
+                                      const SizedBox(width: 8),
+                                      DropdownButton<String>(value: directions[index], items: ['راست', 'چپ'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(), onChanged: (val) { setModalState(() { directions[index] = val!; }); })
+                                    ],
+                                  )
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16.0),
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          List<Map<String, dynamic>> measurements = [];
+                          for (int i = 0; i < heightControllers.length; i++) { if (heightControllers[i].text.isNotEmpty && widthControllers[i].text.isNotEmpty) { measurements.add({'type': types[i], 'height': heightControllers[i].text, 'width': widthControllers[i].text, 'direction': directions[i], 'note': ''}); } }
+                          if (measurements.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حداقل ابعاد یک درب را وارد کنید'), backgroundColor: Colors.red)); return; }
+                          try { await FirebaseFirestore.instance.collection('orders').doc(orderId).update({'measurements': measurements, 'status': 'measured'}); if (context.mounted) { Navigator.pop(context); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ ابعاد ذخیره شد'), backgroundColor: Colors.green)); } } catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطا: $e'), backgroundColor: Colors.red)); }
+                        },
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.green, minimumSize: const Size(double.infinity, 50)),
+                        child: const Text('💾 ذخیره ابعاد', style: TextStyle(color: Colors.white, fontSize: 16)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class MeasurerProfileTab extends StatelessWidget {
+  final String measurerId;
+  const MeasurerProfileTab({super.key, required this.measurerId});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('measurers').doc(measurerId).snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        var data = snapshot.data!.data() as Map<String, dynamic>?;
+        if (data == null) return const Center(child: Text('اطلاعات یافت نشد'));
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              const CircleAvatar(radius: 50, backgroundColor: Colors.purple, child: Icon(Icons.straighten, size: 50, color: Colors.white)),
+              const SizedBox(height: 16),
+              Text(data['name'] ?? 'بدون نام', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              const Text('اندازه‌گیر متخصص', style: TextStyle(color: Colors.grey, fontSize: 14)),
+              const SizedBox(height: 30),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(leading: const Icon(Icons.phone, color: Colors.purple), title: const Text('شماره تماس'), subtitle: Text(data['phone'] ?? 'ثبت نشده')),
+                    const Divider(height: 1),
+                    ListTile(leading: const Icon(Icons.location_city, color: Colors.purple), title: const Text('شهر فعالیت'), subtitle: Text(data['city'] ?? 'ثبت نشده')),
+                    const Divider(height: 1),
+                    ListTile(leading: const Icon(Icons.home, color: Colors.purple), title: const Text('آدرس'), subtitle: Text(data['address'] ?? 'ثبت نشده')),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 40),
+              SizedBox(width: double.infinity, child: ElevatedButton.icon(onPressed: () { Navigator.pushReplacement(context, MaterialPageRoute(builder: (c) => const LoginScreen())); }, icon: const Icon(Icons.logout, color: Colors.white), label: const Text('خروج از حساب کاربری', style: TextStyle(fontSize: 16, color: Colors.white)), style: ElevatedButton.styleFrom(backgroundColor: Colors.red, minimumSize: const Size(0, 50)))),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class MeasurerReportScreen extends StatelessWidget {
+  final String measurerId;
+  const MeasurerReportScreen({super.key, required this.measurerId});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('گزارش کارکرد من'), backgroundColor: Colors.teal, foregroundColor: Colors.white),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance.collection('orders').where('measurerId', isEqualTo: measurerId).where('status', isEqualTo: 'done').snapshots(),
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          var doneOrders = snap.data?.docs ?? [];
+          int totalDone = doneOrders.length;
+
+          return Column(
+            children: [
+              Container(width: double.infinity, padding: const EdgeInsets.all(20), decoration: const BoxDecoration(color: Colors.teal, borderRadius: BorderRadius.only(bottomLeft: Radius.circular(20), bottomRight: Radius.circular(20))), child: Column(children: [const Text('تعداد کل پروژه‌های اندازه‌گیری‌شده', style: TextStyle(color: Colors.white70, fontSize: 14)), const SizedBox(height: 8), Text('$totalDone', style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.bold)), const Icon(Icons.straighten, color: Colors.white, size: 30)])),
+              const Padding(padding: EdgeInsets.all(16.0), child: Text('لیست پروژه‌ها', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.teal))),
+              Expanded(
+                child: doneOrders.isEmpty ? const Center(child: Text('هنوز هیچ پروژه‌ای را اندازه‌گیری نکرده‌اید.')) : ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 12), itemCount: doneOrders.length,
+                  itemBuilder: (context, i) {
+                    var data = doneOrders[i].data() as Map<String, dynamic>;
+                    return Card(elevation: 1, margin: const EdgeInsets.only(bottom: 8), child: ListTile(leading: const CircleAvatar(backgroundColor: Colors.orange, child: Icon(Icons.straighten, color: Colors.white)), title: Text(data['carpenter'] ?? 'مشتری', style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('${data['city']} - ${data['door']}'), trailing: const Icon(Icons.check, color: Colors.green)));
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
