@@ -1016,7 +1016,7 @@ class InstallerActiveOrdersTab extends StatelessWidget {
   void _showMeasurementsDialog(BuildContext context, List<Map<String, dynamic>> measurements) {
     showDialog(context: context, builder: (context) { return AlertDialog(title: const Text('📏 ابعاد ثبت شده'), content: SizedBox(width: double.maxFinite, child: ListView.builder(shrinkWrap: true, itemCount: measurements.length, itemBuilder: (context, index) { final m = measurements[index]; return ListTile(title: Text('درب ${index + 1} - ${m['type']}'), subtitle: Text('ارتفاع: ${m['height']} × عرض: ${m['width']} — بازشو: ${m['direction']}')); })), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('بستن'))]); }); }
   }
-}
+
 
 class InstallerHistoryTab extends StatelessWidget {
   final String installerId;
