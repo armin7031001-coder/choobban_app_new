@@ -4,13 +4,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'dart:async';
-import 'firebase_options.dart';
+//import 'firebase_options.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+await Firebase.initializeApp();
   
   // await NotificationService.initialize();
   // FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
